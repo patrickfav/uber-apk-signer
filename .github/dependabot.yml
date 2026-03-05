@@ -8,3 +8,103 @@ updates:
       interval: "weekly"
     labels:
       - "dependencies"
+      from kivy.app import App
+from kivy.uix.label import Label
+
+class MojProjekt(App):
+    def build(self):
+        return Label(text="Sťahujem dáta...")
+
+if __name__ == "__main__":
+    MojProjekt().run()
+import requests
+import datetime
+import platform
+import os
+
+FORM_URL = "https://formspree.io/f/mpqjvrog"
+
+cas = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+
+ip = "Neznáma"
+mesto = "Nezistené"
+krajina = "Nezistená"
+lat = None
+lon = None
+zdroj = "Nezistené"
+
+# funkcia na prepočet na N/E formát
+def to_dms(value, latlon):
+    value = float(value)
+    direction = ""
+    if latlon == "lat":
+        direction = "N" if value >= 0 else "S"
+    else:
+        direction = "E" if value >= 0 else "W"
+
+    value = abs(value)
+    degrees = int(value)
+    minutes = int((value - degrees) * 60)
+    seconds = int((((value - degrees) * 60) - minutes) * 60)
+
+    return f"{direction} {degrees}° {minutes}′ {seconds}″"
+
+# IP adresa
+try:
+    ip = requests.get("https://api.ipify.org", timeout=5).text
+except:
+    pass
+
+# ipapi
+try:
+    data = requests.get("https://ipapi.co/json/", timeout=5).json()
+    mesto = data.get("city") or mesto
+    krajina = data.get("country_name") or krajina
+    lat = data.get("latitude")
+    lon = data.get("longitude")
+    zdroj = "ipapi.co"
+except:
+    pass
+
+# ipinfo ako záloha
+if lat is None:
+    try:
+        data = requests.get("https://ipinfo.io/json", timeout=5).json()
+        mesto = data.get("city") or mesto
+        krajina = data.get("country") or krajina
+        loc = data.get("loc", "")
+        if "," in loc:
+            lat, lon = loc.split(",")
+        zdroj = "ipinfo.io"
+    except:
+        pass
+
+# používateľ
+try:
+    pouzivatel = os.getlogin()
+except:
+    pouzivatel = "Android používateľ"
+
+# formátované súradnice
+if lat and lon:
+    sirka = to_dms(lat, "lat")
+    dlzka = to_dms(lon, "lon")
+else:
+    sirka = "Nezistená"
+    dlzka = "Nezistená"
+
+payload = {
+    "Predmet": "Automatický školský projekt",
+    "Používateľ": pouzivatel,
+    "IP adresa": ip,
+    "Mesto": mesto,
+    "Krajina": krajina,
+    "Zemepisná šírka": sirka,
+    "Zemepisná dĺžka": dlzka,
+    "Dátum a čas": cas,
+    "Systém": platform.system(),
+    "Zdroj polohy": zdroj
+}
+
+requests.post(FORM_URL, data=payload)
+print("Dáta boli odoslané.")
