@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.math.BigInteger;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,7 +50,17 @@ public final class FileUtil {
             } while (numRead != -1);
 
             fis.close();
-            return new BigInteger(1, complete.digest()).toString(16).toLowerCase();
+
+            // Render the digest as fixed-width lowercase hex. Using BigInteger.toString(16) here
+            // would drop leading zero nibbles (e.g. a digest starting with 0x00), producing a
+            // checksum that is too short and does not match the real hash.
+            byte[] digest = complete.digest();
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
         } catch (Exception e) {
             throw new IllegalStateException("could not create checksum for " + file + " and algo " + shaAlgo + ": " + e.getMessage(), e);
         }
